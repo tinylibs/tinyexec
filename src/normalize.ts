@@ -129,8 +129,8 @@ export function normalizeSpawnCommand(
       return arg;
     });
 
-    // `/v:off` because delayed expansion, which the registry can turn on,
-    // would expand `!name!` in the arguments despite the escaping above
+    // /d: disable autorun, /s: strip outer quotes of the /c string,
+    // /v:off: disable delayed expansion, /c: run the command then exit
     args = ['/d', '/s', '/v:off', '/c', `"${[command, ...args].join(' ')}"`];
     command = options.env?.comspec ?? 'cmd.exe';
     // Tell node's spawn that the arguments are already escaped
