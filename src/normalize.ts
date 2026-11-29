@@ -129,7 +129,9 @@ export function normalizeSpawnCommand(
       return arg;
     });
 
-    args = ['/d', '/s', '/c', `"${[command, ...args].join(' ')}"`];
+    // /d: disable autorun, /s: strip outer quotes of the /c string,
+    // /v:off: disable delayed expansion, /c: run the command then exit
+    args = ['/d', '/s', '/v:off', '/c', `"${[command, ...args].join(' ')}"`];
     command = options.env?.comspec ?? 'cmd.exe';
     // Tell node's spawn that the arguments are already escaped
     options = {...options, windowsVerbatimArguments: true};
