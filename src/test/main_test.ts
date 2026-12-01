@@ -403,7 +403,7 @@ if (isWindows) {
     test('does not throw spawn errors', async () => {
       const result = await x('definitelyNonExistent');
       expect(result.stderr).toBe(
-        "'definitelyNonExistent' is not recognized as an internal" +
+        '\'"definitelyNonExistent"\' is not recognized as an internal' +
           ' or external command,\r\noperable program or batch file.\r\n'
       );
       expect(result.stdout).toBe('');
@@ -418,6 +418,24 @@ if (isWindows) {
       // stdout. a line of its own means `&` was parsed as a separator
       expect(result.stdout).toContain('&echo INJECTED');
       expect(result.stdout.split(/\r?\n/)).not.toContain('INJECTED');
+    });
+
+    test.for([
+      ['spaces', 'tinyexec program files (x86)-'],
+      ['variables', 'tinyexec-%CD%-']
+    ])('runs batch files in directories with %s', async ([, prefix]) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+      try {
+        const scriptPath = path.join(dir, 'tool.cmd');
+        fs.writeFileSync(scriptPath, '@echo ran %*\r\n');
+
+        const result = await x(scriptPath, ['hello']);
+
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toBe('ran "hello"\r\n');
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
     });
   });
 
@@ -440,7 +458,7 @@ if (isWindows) {
       } catch (err) {
         expect.assert(err instanceof NonZeroExitError);
         expect(err.output?.stderr).toBe(
-          "'definitelyNonExistent' is not recognized as an internal" +
+          '\'"definitelyNonExistent"\' is not recognized as an internal' +
             ' or external command,\r\noperable program or batch file.\r\n'
         );
         expect(err.output?.stdout).toBe('');
@@ -490,7 +508,7 @@ if (isWindows) {
       }
 
       expect(lines).toEqual([
-        "'nonexistentforsure' is not recognized as an internal or " +
+        '\'"nonexistentforsure"\' is not recognized as an internal or ' +
           'external command,',
         'operable program or batch file.'
       ]);
@@ -547,7 +565,7 @@ if (isWindows) {
       }
 
       expect(lines).toEqual([
-        "'nonexistentforsure' is not recognized as an internal or " +
+        '\'"nonexistentforsure"\' is not recognized as an internal or ' +
           'external command,',
         'operable program or batch file.'
       ]);

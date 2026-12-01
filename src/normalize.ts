@@ -97,8 +97,10 @@ export function normalizeSpawnCommand(
     // This is necessary otherwise it will always fail with ENOENT in those cases
     command = normalizePath(command);
 
-    // Escape command & arguments
-    command = command.replace(metaCharsRegExp, '^$1');
+    // Quote the command for windows so it doesn't bother expanding meta chars
+    command = `"${command.replace(/%/g, '%%cd:~,%')}"`;
+
+    // Escape arguments
     args = args.map((arg) => {
       // Algorithm below is based on https://qntm.org/cmd
       // It's slightly altered to disable JS backtracking to avoid hanging on specially crafted input
