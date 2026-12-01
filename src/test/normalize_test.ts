@@ -103,6 +103,18 @@ describe('normalizeSpawnCommand', () => {
       );
     });
 
+    test.each(['.', ' ', '. .'])(
+      'double escapes meta chars in args to a batch file with trailing %j',
+      (suffix) => {
+        const cmdPath = path.join(fixturesPath, 'echo_args.cmd') + suffix;
+        const normalized = normalizeSpawnCommand(cmdPath, ['"&injected']);
+
+        expect(normalized.args[4]).toBe(
+          `""${cmdPath}" ^^^"\\^^^"^^^&injected^^^""`
+        );
+      }
+    );
+
     test('single escapes meta chars in args to a non-batch command', () => {
       const normalized = normalizeSpawnCommand('nonexistent', ['"&injected']);
 

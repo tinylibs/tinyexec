@@ -170,7 +170,7 @@ function resolveCommand(command: string, options: SpawnOptions): string | null {
         path.startsWith('"') && path.endsWith('"') && path.length > 1
           ? path.slice(1, -1)
           : path;
-      const dest = resolvePath(cwd, unquoted, command);
+      const dest = resolvePath(cwd, unquoted, command).replace(/[. ]+$/, '');
 
       for (const ext of extensions) {
         const destWithExt = dest + ext;
