@@ -8,6 +8,7 @@ import {
 import {type Readable} from 'node:stream';
 import {cwd as getCwd} from 'node:process';
 import {computeEnv} from './env.js';
+import {trackChild} from './host-exit.js';
 import {combineStreams, readStream} from './stream.js';
 import readline from 'node:readline';
 import {normalizeSpawnCommand} from './normalize.js';
@@ -338,6 +339,9 @@ export class ExecProcess implements Result {
     }
 
     this._process = handle;
+    if (!options.persist && handle.pid !== undefined) {
+      trackChild(handle);
+    }
     handle.once('error', this._onError);
     handle.once('close', this._onClose);
 
