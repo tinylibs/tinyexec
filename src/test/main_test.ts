@@ -279,6 +279,49 @@ describe('exec (async)', () => {
     }).rejects.toThrow(NonZeroExitError);
   });
 
+  test('async iterator throws when stdin process exits non-zero and throwOnError=true', async () => {
+    const source = x(
+      process.execPath,
+      ['-e', "console.log('foo'); process.exitCode = 1"],
+      {throwOnError: true}
+    );
+    const destination = source.pipe(process.execPath, [
+      '-e',
+      'process.stdin.pipe(process.stdout)'
+    ]);
+    const lines: string[] = [];
+    try {
+      for await (const line of destination) {
+        lines.push(line);
+      }
+      expect.fail('Expected to throw');
+    } catch (err) {
+      expect.assert(err instanceof NonZeroExitError);
+      expect(err.exitCode).toBe(1);
+      expect(err.result).toBe(source);
+    }
+    expect(lines).toEqual(['foo']);
+    expect(destination.exitCode).toBe(0);
+  });
+
+  test('async iterator does not throw when stdin process exits non-zero and throwOnError=false', async () => {
+    const source = x(
+      process.execPath,
+      ['-e', "console.log('foo'); process.exitCode = 1"],
+      {throwOnError: false}
+    );
+    const destination = source.pipe(process.execPath, [
+      '-e',
+      'process.stdin.pipe(process.stdout)'
+    ]);
+    const lines: string[] = [];
+    for await (const line of destination) {
+      lines.push(line);
+    }
+    expect(lines).toEqual(['foo']);
+    expect(destination.exitCode).toBe(0);
+  });
+
   test('supports stdin passed as a string', async () => {
     let result = await x('node', ['-e', 'process.stdin.pipe(process.stdout)'], {
       stdin: 'foo\nbar'
@@ -360,7 +403,7 @@ if (isWindows) {
     test('does not throw spawn errors', async () => {
       const result = await x('definitelyNonExistent');
       expect(result.stderr).toBe(
-        "'definitelyNonExistent' is not recognized as an internal" +
+        '\'"definitelyNonExistent"\' is not recognized as an internal' +
           ' or external command,\r\noperable program or batch file.\r\n'
       );
       expect(result.stdout).toBe('');
@@ -375,6 +418,24 @@ if (isWindows) {
       // stdout. a line of its own means `&` was parsed as a separator
       expect(result.stdout).toContain('&echo INJECTED');
       expect(result.stdout.split(/\r?\n/)).not.toContain('INJECTED');
+    });
+
+    test.for([
+      ['spaces', 'tinyexec program files (x86)-'],
+      ['variables', 'tinyexec-%CD%-']
+    ])('runs batch files in directories with %s', async ([, prefix]) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+      try {
+        const scriptPath = path.join(dir, 'tool.cmd');
+        fs.writeFileSync(scriptPath, '@echo ran %*\r\n');
+
+        const result = await x(scriptPath, ['hello']);
+
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toBe('ran "hello"\r\n');
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
     });
   });
 
@@ -397,7 +458,7 @@ if (isWindows) {
       } catch (err) {
         expect.assert(err instanceof NonZeroExitError);
         expect(err.output?.stderr).toBe(
-          "'definitelyNonExistent' is not recognized as an internal" +
+          '\'"definitelyNonExistent"\' is not recognized as an internal' +
             ' or external command,\r\noperable program or batch file.\r\n'
         );
         expect(err.output?.stdout).toBe('');
@@ -447,7 +508,7 @@ if (isWindows) {
       }
 
       expect(lines).toEqual([
-        "'nonexistentforsure' is not recognized as an internal or " +
+        '\'"nonexistentforsure"\' is not recognized as an internal or ' +
           'external command,',
         'operable program or batch file.'
       ]);
@@ -504,7 +565,7 @@ if (isWindows) {
       }
 
       expect(lines).toEqual([
-        "'nonexistentforsure' is not recognized as an internal or " +
+        '\'"nonexistentforsure"\' is not recognized as an internal or ' +
           'external command,',
         'operable program or batch file.'
       ]);

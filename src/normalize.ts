@@ -104,8 +104,10 @@ export function normalizeSpawnCommand(
     // This is necessary otherwise it will always fail with ENOENT in those cases
     command = normalizePath(command);
 
-    // Escape command & arguments
-    command = command.replace(metaCharsRegExp, '^$1');
+    // Quote the command for windows so it doesn't bother expanding meta chars
+    command = `"${command.replace(/%/g, '%%cd:~,%')}"`;
+
+    // Escape arguments
     args = args.map((arg) => {
       // Algorithm below is based on https://qntm.org/cmd
       // It's slightly altered to disable JS backtracking to avoid hanging on specially crafted input
@@ -136,7 +138,9 @@ export function normalizeSpawnCommand(
       return arg;
     });
 
-    args = ['/d', '/s', '/c', `"${[command, ...args].join(' ')}"`];
+    // /d: disable autorun, /s: strip outer quotes of the /c string,
+    // /v:off: disable delayed expansion, /c: run the command then exit
+    args = ['/d', '/s', '/v:off', '/c', `"${[command, ...args].join(' ')}"`];
     command = options.env?.comspec ?? 'cmd.exe';
     // Tell node's spawn that the arguments are already escaped
     options = {...options, windowsVerbatimArguments: true};
@@ -173,7 +177,7 @@ function resolveCommand(command: string, options: SpawnOptions): string | null {
         path.startsWith('"') && path.endsWith('"') && path.length > 1
           ? path.slice(1, -1)
           : path;
-      const dest = resolvePath(cwd, unquoted, command);
+      const dest = resolvePath(cwd, unquoted, command).replace(/[. ]+$/, '');
 
       for (const ext of extensions) {
         const destWithExt = dest + ext;
