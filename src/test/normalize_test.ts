@@ -56,7 +56,13 @@ describe('normalizeSpawnCommand', () => {
       const normalized = normalizeSpawnCommand(relativePath, []);
       expect(normalized).toEqual({
         command: 'cmd.exe',
-        args: ['/d', '/s', '/v:off', '/c', `""${relativePath}""`],
+        args: [
+          '/d',
+          '/s',
+          '/v:off',
+          '/c',
+          `""${path.join(fixturesPath, 'hello_world.cmd')}""`
+        ],
         options: {windowsVerbatimArguments: true}
       });
     });
@@ -106,8 +112,10 @@ describe('normalizeSpawnCommand', () => {
     test.each(['.', ' ', '. .'])(
       'double escapes meta chars in args to a batch file with trailing %j',
       (suffix) => {
-        const cmdPath = path.join(fixturesPath, 'echo_args.cmd') + suffix;
-        const normalized = normalizeSpawnCommand(cmdPath, ['"&injected']);
+        const cmdPath = path.join(fixturesPath, 'echo_args.cmd');
+        const normalized = normalizeSpawnCommand(cmdPath + suffix, [
+          '"&injected'
+        ]);
 
         expect(normalized.args[4]).toBe(
           `""${cmdPath}" ^^^"\\^^^"^^^&injected^^^""`
@@ -138,11 +146,18 @@ describe('normalizeSpawnCommand', () => {
         cwd,
         path.join(fixturesPath, 'hello_world')
       );
-      const normalized = normalizeSpawnCommand(relativePath, []);
+      const env = {PATHEXT: '.cmd'};
+      const normalized = normalizeSpawnCommand(relativePath, [], {env});
       expect(normalized).toEqual({
         command: 'cmd.exe',
-        args: ['/d', '/s', '/v:off', '/c', `""${relativePath}""`],
-        options: {windowsVerbatimArguments: true}
+        args: [
+          '/d',
+          '/s',
+          '/v:off',
+          '/c',
+          `""${path.join(fixturesPath, 'hello_world.cmd')}""`
+        ],
+        options: {env, windowsVerbatimArguments: true}
       });
     });
   });

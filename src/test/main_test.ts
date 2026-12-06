@@ -437,6 +437,21 @@ if (isWindows) {
         fs.rmSync(dir, {recursive: true, force: true});
       }
     });
+
+    test('resolves %~dp0 in batch files found via PATH', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tinyexec-dp0-'));
+      try {
+        const binDir = path.join(dir, 'node_modules', '.bin');
+        fs.mkdirSync(binDir, {recursive: true});
+        fs.writeFileSync(path.join(binDir, 'tool.cmd'), '@echo %~dp0\r\n');
+
+        const result = await x('tool', [], {nodeOptions: {cwd: dir}});
+
+        expect(result.stdout).toBe(`${binDir}\\\r\n`);
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    });
   });
 
   describe('exec (windows) (async)', () => {
