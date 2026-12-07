@@ -36,6 +36,11 @@ export function normalizeSpawnCommand(
   args: readonly string[] = [],
   options: SpawnOptions = {}
 ): NormalizedSpawnCommand {
+  // Node reads a non-array second argument as the spawn options.
+  if (!Array.isArray(args)) {
+    throw new TypeError('The "args" argument must be an array of strings');
+  }
+
   // Early return if use `shell` option or not on Windows.
   if (options.shell === true || !isWindows) {
     return {command, args, options};
