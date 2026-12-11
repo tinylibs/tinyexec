@@ -102,7 +102,8 @@ export function normalizeSpawnCommand(
 
     // Normalize posix paths into OS compatible paths (e.g.: foo/bar -> foo\bar)
     // This is necessary otherwise it will always fail with ENOENT in those cases
-    command = normalizePath(command);
+    // Use the resolved path so `%~dp0` works for quoted batch files on PATH
+    command = normalizePath(file ?? command);
 
     // Quote the command for windows so it doesn't bother expanding meta chars
     command = `"${command.replace(/%/g, '%%cd:~,%')}"`;
