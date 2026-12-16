@@ -18,6 +18,21 @@ const isBatchFileRegExp = /\.(?:cmd|bat)$/i;
 const isWindows = process.platform === 'win32';
 const defaultPathExt = ['.EXE', '.CMD', '.BAT', '.COM'];
 const noPathExt = [''];
+const isComSpecPattern = /^comspec$/i;
+const isNoDefaultCurrentDirectoryPattern =
+  /^nodefaultcurrentdirectoryinexepath$/i;
+
+function getEnvValue(
+  env: NodeJS.ProcessEnv,
+  pattern: RegExp
+): string | undefined {
+  for (const key in env) {
+    if (Object.prototype.hasOwnProperty.call(env, key) && pattern.test(key)) {
+      return env[key];
+    }
+  }
+  return undefined;
+}
 
 interface NormalizedSpawnCommand {
   command: string;
@@ -135,7 +150,7 @@ export function normalizeSpawnCommand(
     // /d: disable autorun, /s: strip outer quotes of the /c string,
     // /v:off: disable delayed expansion, /c: run the command then exit
     args = ['/d', '/s', '/v:off', '/c', `"${[command, ...args].join(' ')}"`];
-    command = options.env?.comspec ?? 'cmd.exe';
+    command = getEnvValue(options.env ?? process.env, isComSpecPattern) || 'cmd.exe';
     // Tell node's spawn that the arguments are already escaped
     options = {...options, windowsVerbatimArguments: true};
   }
@@ -153,11 +168,13 @@ function resolveCommand(command: string, options: SpawnOptions): string | null {
     typeof optionCwd === 'string' ? optionCwd : fileURLToPath(optionCwd);
   const env = options.env ?? process.env;
   const PATH = getPathFromEnv(env).value;
+  const skipCwd =
+    getEnvValue(env, isNoDefaultCurrentDirectoryPattern) !== undefined;
 
   const pathEnv =
     command.includes('/') || command.includes('\\')
       ? ['']
-      : [cwd, ...PATH.split(pathDelimiter)];
+      : [...(skipCwd ? [] : [cwd]), ...PATH.split(pathDelimiter)];
   let pathExt = env.PATHEXT ? env.PATHEXT.split(pathDelimiter) : defaultPathExt;
 
   if (command.includes('.') && pathExt[0] !== '') {

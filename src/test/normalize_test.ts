@@ -42,10 +42,34 @@ describe('normalizeSpawnCommand', () => {
       const normalized = normalizeSpawnCommand('nonexistent', ['hi'], {});
 
       expect(normalized).toEqual({
-        command: 'cmd.exe',
+        command: process.env.ComSpec || 'cmd.exe',
         args: ['/d', '/s', '/v:off', '/c', '""nonexistent" ^"hi^""'],
         options: {windowsVerbatimArguments: true}
       });
+    });
+
+    test('looks up ComSpec case-insensitively in options.env and falls back to cmd.exe', () => {
+      const withComSpec = normalizeSpawnCommand('nonexistent', ['hi'], {
+        env: {ComSpec: 'C:\\Custom\\cmd.exe'}
+      });
+      expect(withComSpec.command).toBe('C:\\Custom\\cmd.exe');
+
+      const withoutComSpec = normalizeSpawnCommand('nonexistent', ['hi'], {
+        env: {}
+      });
+      expect(withoutComSpec.command).toBe('cmd.exe');
+    });
+
+    test('skips cwd command lookup when NoDefaultCurrentDirectoryInExePath is set', () => {
+      const normalized = normalizeSpawnCommand('hello_world', [], {
+        cwd: fixturesPath,
+        env: {
+          PATH: '',
+          NoDefaultCurrentDirectoryInExePath: '1'
+        }
+      });
+      // Should not resolve fixturesPath\hello_world.cmd from cwd
+      expect(normalized.args[4]).toBe('""hello_world""');
     });
 
     test('handles relative commands', () => {
@@ -55,7 +79,7 @@ describe('normalizeSpawnCommand', () => {
       );
       const normalized = normalizeSpawnCommand(relativePath, []);
       expect(normalized).toEqual({
-        command: 'cmd.exe',
+        command: process.env.ComSpec || 'cmd.exe',
         args: [
           '/d',
           '/s',
@@ -149,7 +173,7 @@ describe('normalizeSpawnCommand', () => {
       const env = {PATHEXT: '.cmd'};
       const normalized = normalizeSpawnCommand(relativePath, [], {env});
       expect(normalized).toEqual({
-        command: 'cmd.exe',
+        command: process.env.ComSpec || 'cmd.exe',
         args: [
           '/d',
           '/s',
