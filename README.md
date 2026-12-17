@@ -59,7 +59,7 @@ The options object can have the following properties:
 
 - `signal` - an `AbortSignal` to allow aborting of the execution
 - `timeout` - time in milliseconds at which the process will be forcibly killed
-- `persist` - if `true`, the process will continue after the host exits
+- `persist` - if `true`, the child process can continue after the host exits. By default, tinyexec terminates running children when the host exits normally or receives an unhandled `SIGINT`, `SIGTERM`, or `SIGHUP` on a platform that delivers it.
 - `stdin` - `string` or another `Result` that will be used as the input to the process
 - `nodeOptions` - any valid options to node's underlying `spawn` function
 - `throwOnError` - if true, non-zero exit codes will throw an error

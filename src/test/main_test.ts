@@ -10,6 +10,60 @@ const isWindows = os.platform() === 'win32';
 const fixturesDir = path.join(import.meta.dirname, '../../test/fixtures');
 const distDir = path.join(import.meta.dirname, '../../dist');
 
+describe('host exits', () => {
+  function runHost(persist: boolean, exit: string) {
+    return spawnSync(
+      process.execPath,
+      [path.join(fixturesDir, 'host_exit.mjs'), String(persist), exit],
+      {encoding: 'utf8', timeout: 5000}
+    );
+  }
+
+  test.each([false, true])('normal exit with persist=%s', (persist) => {
+    const result = runHost(persist, 'exit');
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(persist ? 'continued' : '');
+  });
+
+  test.skipIf(process.platform === 'win32')(
+    'unhandled SIGTERM terminates the host and child',
+    () => {
+      const result = runHost(false, 'SIGTERM');
+      expect(result.error).toBeUndefined();
+      expect(result.signal).toBe('SIGTERM');
+      expect(result.stdout).toBe('');
+    }
+  );
+
+  test.skipIf(process.platform === 'win32')(
+    'a one-shot SIGTERM handler can finish using the child',
+    () => {
+      const result = runHost(false, 'caught');
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(31);
+      expect(result.stdout).toBe('');
+    }
+  );
+
+  test('emitting a signal event does not terminate the host', () => {
+    const result = runHost(false, 'synthetic');
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(31);
+  });
+
+  test('separate copies release listeners after their children exit', () => {
+    const result = spawnSync(
+      process.execPath,
+      [path.join(fixturesDir, 'host_copies.mjs')],
+      {encoding: 'utf8', timeout: 5000}
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+  });
+});
+
 const variants = [
   {name: 'async', x, isAsync: true},
   {name: 'sync', x: xSync, isAsync: false}
