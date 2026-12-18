@@ -237,6 +237,15 @@ export class ExecProcess implements Result {
       throw new Error('No process was started');
     }
 
+    if (
+      this._options.stdin === undefined &&
+      this._options.nodeOptions?.stdio === undefined &&
+      proc.stdin &&
+      !proc.stdin.writableEnded
+    ) {
+      proc.stdin.end();
+    }
+
     const [stdout, stderr] = await Promise.all([
       this._streamOut ? readStream(this._streamOut) : '',
       this._streamErr ? readStream(this._streamErr) : ''
@@ -362,8 +371,6 @@ export class ExecProcess implements Result {
         } else {
           handle.stdin.end();
         }
-      } else if (options.nodeOptions?.stdio === undefined) {
-        handle.stdin.end();
       }
     }
 

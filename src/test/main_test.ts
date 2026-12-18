@@ -396,6 +396,31 @@ describe('exec (async)', () => {
     expect(result.exitCode).toBe(0);
   });
 
+  test('allows writing to stdin before awaiting', async () => {
+    const proc = x('node', ['-e', 'process.stdin.pipe(process.stdout)'], {
+      timeout: 5000
+    });
+
+    proc.process!.stdin!.write('foo');
+    proc.process!.stdin!.end();
+
+    const result = await proc;
+    expect(result.stdout).toBe('foo');
+    expect(result.exitCode).toBe(0);
+  });
+
+  test('ends stdin on await if it was written to but not ended', async () => {
+    const proc = x('node', ['-e', 'process.stdin.pipe(process.stdout)'], {
+      timeout: 5000
+    });
+
+    proc.process!.stdin!.write('foo');
+
+    const result = await proc;
+    expect(result.stdout).toBe('foo');
+    expect(result.exitCode).toBe(0);
+  });
+
   test('leaves stdin open when stdio is set explicitly', async () => {
     const proc = x('node', ['-e', 'process.stdin.pipe(process.stdout)'], {
       timeout: 5000,
