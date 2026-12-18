@@ -513,6 +513,15 @@ if (isWindows) {
       expect(result.stdout.split(/\r?\n/)).not.toContain('INJECTED');
     });
 
+    test.for(['%TEMP:\\=/%', '%OS%', '100%'])(
+      'passes args containing %% through literally (%s)',
+      async (arg) => {
+        const result = await x(path.join(fixturesDir, 'echo_args.cmd'), [arg]);
+
+        expect(result.stdout).toBe(`"${arg}"\r\n`);
+      }
+    );
+
     test.for([
       ['spaces', 'tinyexec program files (x86)-'],
       ['variables', 'tinyexec-%CD%-']
