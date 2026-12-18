@@ -355,8 +355,15 @@ export class ExecProcess implements Result {
 
       if (typeof stdin === 'string') {
         handle.stdin.end(stdin);
-      } else {
-        stdin?.process?.stdout?.pipe(handle.stdin);
+      } else if (stdin) {
+        const source = stdin.process?.stdout;
+        if (source) {
+          source.pipe(handle.stdin);
+        } else {
+          handle.stdin.end();
+        }
+      } else if (options.nodeOptions?.stdio === undefined) {
+        handle.stdin.end();
       }
     }
   }
