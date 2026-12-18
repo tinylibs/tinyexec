@@ -22,6 +22,11 @@ describe.for(variants)('exec ($name)', ({x, isAsync}) => {
     expect(typeof proc.pid === 'number').ok;
   });
 
+  test('throws if args is not an array', () => {
+    const args = {cwd: '/'} as unknown as string[];
+    expect(() => x('echo', args)).toThrow(TypeError);
+  });
+
   test('exitCode is set correctly', async () => {
     const proc = x('echo', ['foo']);
 
