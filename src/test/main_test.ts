@@ -383,6 +383,46 @@ describe('exec (async)', () => {
     expect(result.exitCode).toBe(0);
   });
 
+  test('ends stdin when none is provided', async () => {
+    const result = await x(
+      'node',
+      ['-e', 'process.stdin.pipe(process.stdout)'],
+      {
+        timeout: 5000
+      }
+    );
+
+    expect(result.stdout).toBe('');
+    expect(result.exitCode).toBe(0);
+  });
+
+  test('leaves stdin open when stdio is set explicitly', async () => {
+    const proc = x('node', ['-e', 'process.stdin.pipe(process.stdout)'], {
+      timeout: 5000,
+      nodeOptions: {stdio: 'pipe'}
+    });
+
+    proc.process!.stdin!.end('foo');
+
+    const result = await proc;
+    expect(result.stdout).toBe('foo');
+    expect(result.exitCode).toBe(0);
+  });
+
+  test('ends stdin when the stdin process has no stdout', async () => {
+    const source = x('node', ['-e', ''], {
+      nodeOptions: {stdio: 'ignore'}
+    });
+    const result = await x(
+      'node',
+      ['-e', 'process.stdin.pipe(process.stdout)'],
+      {timeout: 5000, stdin: source}
+    );
+
+    expect(result.stdout).toBe('');
+    expect(result.exitCode).toBe(0);
+  });
+
   test('persisted process with pipes still resolves output', async () => {
     const result = await x('node', ['-e', "console.log('foo')"], {
       persist: true

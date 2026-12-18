@@ -78,6 +78,14 @@ const result = await x('gh', ['auth', 'login', '--with-token'], {
 console.log(result.exitCode);
 ```
 
+If no `stdin` is given, the process' stdin is closed immediately. To write to it yourself via `proc.process.stdin`, set `nodeOptions.stdio` explicitly:
+
+```ts
+const proc = x('cat', [], {nodeOptions: {stdio: 'pipe'}});
+
+proc.process.stdin.end('hello');
+```
+
 ### Piping to another process
 
 You can pipe a process to another via the `pipe` method:
