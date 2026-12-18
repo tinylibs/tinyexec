@@ -366,6 +366,18 @@ export class ExecProcess implements Result {
         handle.stdin.end();
       }
     }
+
+    // Only unref when nothing is piped.
+    // With pipes, the child would die on its next write to stdout/stderr once
+    // the host has gone.
+    if (
+      options.persist === true &&
+      !handle.stdin &&
+      !handle.stdout &&
+      !handle.stderr
+    ) {
+      handle.unref();
+    }
   }
 
   protected _resetState(): void {

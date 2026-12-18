@@ -422,6 +422,59 @@ describe('exec (async)', () => {
     expect(result.stdout).toBe('');
     expect(result.exitCode).toBe(0);
   });
+
+  test('persisted process with pipes still resolves output', async () => {
+    const result = await x('node', ['-e', "console.log('foo')"], {
+      persist: true
+    });
+
+    expect(result.stdout).toBe('foo\n');
+    expect(result.exitCode).toBe(0);
+  });
+
+  test('persisted process without pipes does not keep the host alive', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tinyexec-persist-'));
+    const runnerScript = path.join(dir, 'runner.mjs');
+    const distPath = JSON.stringify(
+      pathToFileURL(path.join(distDir, 'main.mjs')).href
+    );
+
+    fs.writeFileSync(
+      runnerScript,
+      `import { x } from ${distPath}
+const proc = x('node', ['-e', 'setTimeout(() => {}, 30000)'], {
+  persist: true,
+  nodeOptions: { stdio: 'ignore' }
+})
+process.stdout.write(String(proc.pid))
+`
+    );
+
+    let childPid: number | undefined;
+
+    try {
+      const proc = spawnSync('node', [runnerScript], {
+        timeout: 10000,
+        encoding: 'utf8',
+        killSignal: 'SIGKILL'
+      });
+
+      childPid = Number(proc.stdout);
+      expect(proc.stderr).toBe('');
+      expect(proc.signal).toBe(null);
+      expect(proc.status).toBe(0);
+      expect(Number.isInteger(childPid)).toBe(true);
+    } finally {
+      if (childPid) {
+        try {
+          process.kill(childPid);
+        } catch {
+          // already gone
+        }
+      }
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
 });
 
 describe('exec (sync)', () => {
