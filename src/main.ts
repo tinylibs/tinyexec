@@ -237,6 +237,15 @@ export class ExecProcess implements Result {
       throw new Error('No process was started');
     }
 
+    if (
+      this._options.stdin === undefined &&
+      this._options.nodeOptions?.stdio === undefined &&
+      proc.stdin &&
+      !proc.stdin.writableEnded
+    ) {
+      proc.stdin.end();
+    }
+
     const [stdout, stderr] = await Promise.all([
       this._streamOut ? readStream(this._streamOut) : '',
       this._streamErr ? readStream(this._streamErr) : ''
@@ -355,9 +364,26 @@ export class ExecProcess implements Result {
 
       if (typeof stdin === 'string') {
         handle.stdin.end(stdin);
-      } else {
-        stdin?.process?.stdout?.pipe(handle.stdin);
+      } else if (stdin) {
+        const source = stdin.process?.stdout;
+        if (source) {
+          source.pipe(handle.stdin);
+        } else {
+          handle.stdin.end();
+        }
       }
+    }
+
+    // Only unref when nothing is piped.
+    // With pipes, the child would die on its next write to stdout/stderr once
+    // the host has gone.
+    if (
+      options.persist === true &&
+      !handle.stdin &&
+      !handle.stdout &&
+      !handle.stderr
+    ) {
+      handle.unref();
     }
   }
 

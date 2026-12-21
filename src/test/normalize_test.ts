@@ -149,6 +149,23 @@ describe('normalizeSpawnCommand', () => {
       expect(normalized.args[4]).toBe('""a%%cd:~,%CD%%cd:~,%b""');
     });
 
+    test('prevents variable expansion in args', () => {
+      const normalized = normalizeSpawnCommand('nonexistent', ['%TEMP:\\=/%']);
+
+      expect(normalized.args[4]).toBe(
+        '""nonexistent" ^"%%cd:~,%TEMP:\\=/%%cd:~,%^""'
+      );
+    });
+
+    test('prevents variable expansion in args to a batch file', () => {
+      const cmdPath = path.join(fixturesPath, 'echo_args.cmd');
+      const normalized = normalizeSpawnCommand(cmdPath, ['%TEMP:\\=/%']);
+
+      expect(normalized.args[4]).toBe(
+        `""${cmdPath}" ^^^"%%cd:~,%TEMP:\\=/%%cd:~,%^^^""`
+      );
+    });
+
     test('handles relative commands without extension', () => {
       const relativePath = path.relative(
         cwd,

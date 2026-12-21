@@ -382,6 +382,124 @@ describe('exec (async)', () => {
     expect(result.stderr).toBe('');
     expect(result.exitCode).toBe(0);
   });
+
+  test('ends stdin when none is provided', async () => {
+    const result = await x(
+      'node',
+      ['-e', 'process.stdin.pipe(process.stdout)'],
+      {
+        timeout: 5000
+      }
+    );
+
+    expect(result.stdout).toBe('');
+    expect(result.exitCode).toBe(0);
+  });
+
+  test('allows writing to stdin before awaiting', async () => {
+    const proc = x('node', ['-e', 'process.stdin.pipe(process.stdout)'], {
+      timeout: 5000
+    });
+
+    proc.process!.stdin!.write('foo');
+    proc.process!.stdin!.end();
+
+    const result = await proc;
+    expect(result.stdout).toBe('foo');
+    expect(result.exitCode).toBe(0);
+  });
+
+  test('ends stdin on await if it was written to but not ended', async () => {
+    const proc = x('node', ['-e', 'process.stdin.pipe(process.stdout)'], {
+      timeout: 5000
+    });
+
+    proc.process!.stdin!.write('foo');
+
+    const result = await proc;
+    expect(result.stdout).toBe('foo');
+    expect(result.exitCode).toBe(0);
+  });
+
+  test('leaves stdin open when stdio is set explicitly', async () => {
+    const proc = x('node', ['-e', 'process.stdin.pipe(process.stdout)'], {
+      timeout: 5000,
+      nodeOptions: {stdio: 'pipe'}
+    });
+
+    proc.process!.stdin!.end('foo');
+
+    const result = await proc;
+    expect(result.stdout).toBe('foo');
+    expect(result.exitCode).toBe(0);
+  });
+
+  test('ends stdin when the stdin process has no stdout', async () => {
+    const source = x('node', ['-e', ''], {
+      nodeOptions: {stdio: 'ignore'}
+    });
+    const result = await x(
+      'node',
+      ['-e', 'process.stdin.pipe(process.stdout)'],
+      {timeout: 5000, stdin: source}
+    );
+
+    expect(result.stdout).toBe('');
+    expect(result.exitCode).toBe(0);
+  });
+
+  test('persisted process with pipes still resolves output', async () => {
+    const result = await x('node', ['-e', "console.log('foo')"], {
+      persist: true
+    });
+
+    expect(result.stdout).toBe('foo\n');
+    expect(result.exitCode).toBe(0);
+  });
+
+  test('persisted process without pipes does not keep the host alive', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tinyexec-persist-'));
+    const runnerScript = path.join(dir, 'runner.mjs');
+    const distPath = JSON.stringify(
+      pathToFileURL(path.join(distDir, 'main.mjs')).href
+    );
+
+    fs.writeFileSync(
+      runnerScript,
+      `import { x } from ${distPath}
+const proc = x('node', ['-e', 'setTimeout(() => {}, 30000)'], {
+  persist: true,
+  nodeOptions: { stdio: 'ignore' }
+})
+process.stdout.write(String(proc.pid))
+`
+    );
+
+    let childPid: number | undefined;
+
+    try {
+      const proc = spawnSync('node', [runnerScript], {
+        timeout: 10000,
+        encoding: 'utf8',
+        killSignal: 'SIGKILL'
+      });
+
+      childPid = Number(proc.stdout);
+      expect(proc.stderr).toBe('');
+      expect(proc.signal).toBe(null);
+      expect(proc.status).toBe(0);
+      expect(Number.isInteger(childPid)).toBe(true);
+    } finally {
+      if (childPid) {
+        try {
+          process.kill(childPid);
+        } catch {
+          // already gone
+        }
+      }
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
 });
 
 describe('exec (sync)', () => {
@@ -419,6 +537,15 @@ if (isWindows) {
       expect(result.stdout).toContain('&echo INJECTED');
       expect(result.stdout.split(/\r?\n/)).not.toContain('INJECTED');
     });
+
+    test.for(['%TEMP:\\=/%', '%OS%', '100%'])(
+      'passes args containing %% through literally (%s)',
+      async (arg) => {
+        const result = await x(path.join(fixturesDir, 'echo_args.cmd'), [arg]);
+
+        expect(result.stdout).toBe(`"${arg}"\r\n`);
+      }
+    );
 
     test.for([
       ['spaces', 'tinyexec program files (x86)-'],

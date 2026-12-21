@@ -59,7 +59,7 @@ The options object can have the following properties:
 
 - `signal` - an `AbortSignal` to allow aborting of the execution
 - `timeout` - time in milliseconds at which the process will be forcibly killed
-- `persist` - if `true`, the process will continue after the host exits
+- `persist` - if `true`, the process will be detached and can continue after the host exits (see [Persisting a process](#persisting-a-process))
 - `stdin` - `string` or another `Result` that will be used as the input to the process
 - `nodeOptions` - any valid options to node's underlying `spawn` function
 - `throwOnError` - if true, non-zero exit codes will throw an error
@@ -76,6 +76,14 @@ const result = await x('gh', ['auth', 'login', '--with-token'], {
 });
 
 console.log(result.exitCode);
+```
+
+If no `stdin` is given, the process' stdin is closed immediately. To write to it yourself via `proc.process.stdin`, set `nodeOptions.stdio` explicitly:
+
+```ts
+const proc = x('cat', [], {nodeOptions: {stdio: 'pipe'}});
+
+proc.process.stdin.end('hello');
 ```
 
 ### Piping to another process
@@ -193,6 +201,21 @@ const [command, ...args] = tokenizeArgs(commandString);
 const result = await x(command, args);
 
 result.stdout; // Hello, World!
+```
+
+### Persisting a process
+
+Setting `persist: true` detaches the process so it is not killed alongside the host (e.g. by Ctrl+C).
+
+By default, the process' stdio is piped to the host so its output can be read. In that case, the host will wait for the process to exit, since the process would otherwise be killed the next time it writes output after the host is gone.
+
+To let the host exit while the process keeps running, spawn it without pipes:
+
+```ts
+x('my-server', [], {
+  persist: true,
+  nodeOptions: {stdio: 'ignore'}
+});
 ```
 
 ### Synchronous

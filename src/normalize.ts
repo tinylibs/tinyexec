@@ -11,7 +11,8 @@ import {fileURLToPath} from 'node:url';
 import {getPathFromEnv} from './env.js';
 
 // See http://www.robvanderwoude.com/escapechars.php
-const metaCharsRegExp = /([()\][%!^"`<>&|;, *?])/g;
+const metaCharsRegExp = /([()\][!^"`<>&|;, *?])/g;
+const escapePercent = (str: string): string => str.replace(/%/g, '%%cd:~,%');
 const shebangRegExp = /^#!\s*(.+)/;
 const isWindowsExecutableRegExp = /\.(?:com|exe)$/i;
 const isBatchFileRegExp = /\.(?:cmd|bat)$/i;
@@ -106,7 +107,7 @@ export function normalizeSpawnCommand(
     command = normalizePath(file ?? command);
 
     // Quote the command for windows so it doesn't bother expanding meta chars
-    command = `"${command.replace(/%/g, '%%cd:~,%')}"`;
+    command = `"${escapePercent(command)}"`;
 
     // Escape arguments
     args = args.map((arg) => {
@@ -136,7 +137,8 @@ export function normalizeSpawnCommand(
         arg = arg.replace(metaCharsRegExp, '^$1');
       }
 
-      return arg;
+      // Must come after caret escaping so the `,` isn't escaped
+      return escapePercent(arg);
     });
 
     // /d: disable autorun, /s: strip outer quotes of the /c string,
