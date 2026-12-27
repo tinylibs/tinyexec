@@ -4,7 +4,8 @@ import {
   delimiter as pathDelimiter,
   normalize as normalizePath,
   resolve as resolvePath,
-  basename
+  basename,
+  extname
 } from 'node:path';
 import {cwd as getCwd} from 'node:process';
 import {fileURLToPath} from 'node:url';
@@ -162,7 +163,7 @@ function resolveCommand(command: string, options: SpawnOptions): string | null {
       : [cwd, ...PATH.split(pathDelimiter)];
   let pathExt = env.PATHEXT ? env.PATHEXT.split(pathDelimiter) : defaultPathExt;
 
-  if (command.includes('.') && pathExt[0] !== '') {
+  if (extname(command) !== '' && pathExt[0] !== '') {
     pathExt = ['', ...pathExt];
   }
 
