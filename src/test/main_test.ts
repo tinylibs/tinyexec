@@ -579,6 +579,23 @@ if (isWindows) {
         fs.rmSync(dir, {recursive: true, force: true});
       }
     });
+
+    test('prefers .cmd shim over extensionless POSIX shim in dotted directories', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tinyexec-bin-'));
+      try {
+        const binDir = path.join(dir, 'node_modules', '.bin');
+        fs.mkdirSync(binDir, {recursive: true});
+        fs.writeFileSync(path.join(binDir, 'tool'), '#!/bin/sh\necho wrong\n');
+        fs.writeFileSync(path.join(binDir, 'tool.cmd'), '@echo ran %*\r\n');
+
+        const result = await x(path.join(binDir, 'tool'), ['hello']);
+
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toBe('ran "hello"\r\n');
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    });
   });
 
   describe('exec (windows) (async)', () => {
