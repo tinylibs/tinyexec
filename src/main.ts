@@ -5,7 +5,7 @@ import {
   spawnSync,
   type SpawnSyncOptions
 } from 'node:child_process';
-import {type Readable} from 'node:stream';
+import {type Readable, PassThrough} from 'node:stream';
 import {cwd as getCwd} from 'node:process';
 import {computeEnv} from './env.js';
 import {combineStreams, readStream} from './stream.js';
@@ -122,6 +122,7 @@ export class ExecProcess implements Result {
   protected _processClosed: Promise<void>;
   protected _thrownError?: Error;
   protected _outputPromise?: Promise<Output>;
+  protected _reading: boolean = false;
 
   public get process(): ChildProcess | undefined {
     return this._process;
@@ -188,6 +189,8 @@ export class ExecProcess implements Result {
       return;
     }
 
+    this._reading = true;
+
     const streams: Readable[] = [];
 
     if (this._streamErr) {
@@ -245,6 +248,8 @@ export class ExecProcess implements Result {
     ) {
       proc.stdin.end();
     }
+
+    this._reading = true;
 
     const [stdout, stderr] = await Promise.all([
       this._streamOut ? readStream(this._streamOut) : '',
@@ -349,6 +354,7 @@ export class ExecProcess implements Result {
     this._process = handle;
     handle.once('error', this._onError);
     handle.once('close', this._onClose);
+    handle.once('exit', this._onExit);
 
     if (handle.stdin) {
       const {stdin} = options;
@@ -390,6 +396,7 @@ export class ExecProcess implements Result {
   protected _resetState(): void {
     this._aborted = false;
     this._outputPromise = undefined;
+    this._reading = false;
     this._processClosed = new Promise<void>((resolve) => {
       this._resolveClose = resolve;
     });
@@ -405,6 +412,15 @@ export class ExecProcess implements Result {
       return;
     }
     this._thrownError = err;
+  };
+
+  protected _onExit = (): void => {
+    // If the streams haven't been read yet, consume them
+    if (this._reading) {
+      return;
+    }
+    this._streamOut = this._streamOut?.pipe(new PassThrough());
+    this._streamErr = this._streamErr?.pipe(new PassThrough());
   };
 
   protected _onClose = (): void => {

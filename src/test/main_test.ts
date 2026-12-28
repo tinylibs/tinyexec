@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
+import {once} from 'node:events';
+import {setTimeout} from 'node:timers/promises';
 
 const isWindows = os.platform() === 'win32';
 const fixturesDir = path.join(import.meta.dirname, '../../test/fixtures');
@@ -158,6 +160,39 @@ describe('exec (async)', () => {
 
     expect(await proc).toEqual(expected);
     expect(await proc).toEqual(expected);
+  });
+
+  test('keeps output when awaited after the process has exited', async () => {
+    const proc = x(process.execPath, [
+      '-e',
+      "console.log('stdout'); console.error('stderr')"
+    ]);
+
+    await once(proc.process!, 'exit');
+    await setTimeout(50);
+
+    expect(await proc).toEqual({
+      stdout: 'stdout\n',
+      stderr: 'stderr\n',
+      exitCode: 0
+    });
+  });
+
+  test('keeps output when iterated after the process has exited', async () => {
+    const proc = x(process.execPath, [
+      '-e',
+      "console.log('foo'); console.log('bar')"
+    ]);
+
+    await once(proc.process!, 'exit');
+    await setTimeout(50);
+
+    const lines: string[] = [];
+    for await (const line of proc) {
+      lines.push(line);
+    }
+
+    expect(lines).toEqual(['foo', 'bar']);
   });
 
   test('shares complete output between concurrent then handlers', async () => {
