@@ -129,6 +129,21 @@ describe('normalizeSpawnCommand', () => {
       expect(normalized.args[4]).toBe('""nonexistent" ^"\\^"^&injected^""');
     });
 
+    test.each([
+      ['a\\b', '^"a\\b^"'],
+      ['a\\"b', '^"a\\\\\\^"b^"'],
+      ['a\\\\"b', '^"a\\\\\\\\\\^"b^"'],
+      ['a\\\\\\"b', '^"a\\\\\\\\\\\\\\^"b^"'],
+      ['a\\', '^"a\\\\^"'],
+      ['a\\\\', '^"a\\\\\\\\^"'],
+      ['a\\\\\\', '^"a\\\\\\\\\\\\^"'],
+      ['\\\\"\\\\', '^"\\\\\\\\\\^"\\\\\\\\^"']
+    ])('doubles every backslash before a quote in %j', (arg, expected) => {
+      const normalized = normalizeSpawnCommand('nonexistent', [arg]);
+
+      expect(normalized.args[4]).toBe(`""nonexistent" ${expected}"`);
+    });
+
     test('passes the command to cmd.exe as a single quoted token', () => {
       const normalized = normalizeSpawnCommand('a b&c(d)', ['arg']);
 
