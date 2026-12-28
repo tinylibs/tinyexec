@@ -117,14 +117,16 @@ export function normalizeSpawnCommand(
       // It's slightly altered to disable JS backtracking to avoid hanging on specially crafted input
       // Please see https://github.com/moxystudio/node-cross-spawn/pull/160 for more information
 
-      // Sequence of backslashes followed by a double quote:
-      // double up all the backslashes and escape the double quote
-      arg = arg.replace(/(?=(\\+?)?)\1"/g, '$1$1\\"');
-
-      // Sequence of backslashes followed by the end of the string
-      // (which will become a double quote later):
+      // Sequence of backslashes followed by a double quote, or by the end of
+      // the string (which will become a double quote later):
       // double up all the backslashes
-      arg = arg.replace(/(?=(\\+?)?)\1$/, '$1$1');
+      arg = arg.replace(/\\+/g, (run, offset: number, str: string) => {
+        const next = str[offset + run.length];
+        return next === '"' || next === undefined ? run + run : run;
+      });
+
+      // Escape the double quotes
+      arg = arg.replace(/"/g, '\\"');
 
       // All other backslashes occur literally
 
