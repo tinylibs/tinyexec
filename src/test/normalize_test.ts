@@ -85,6 +85,25 @@ describe('normalizeSpawnCommand', () => {
       expect(normalized.args).toEqual([scriptPath]);
     });
 
+    test('passes shebang arguments ahead of the script path', () => {
+      const scriptPath = path.join(fixturesPath, 'shebang_script_args');
+      const normalized = normalizeSpawnCommand(scriptPath, ['qux']);
+
+      expect(normalized.command).toBe('where');
+      expect(normalized.args).toEqual(['foo', 'bar', 'baz', scriptPath, 'qux']);
+    });
+
+    test.each(['shebang_script_env_args', 'shebang_script_env_split'])(
+      'passes env shebang arguments ahead of the script path (%s)',
+      (fixture) => {
+        const scriptPath = path.join(fixturesPath, fixture);
+        const normalized = normalizeSpawnCommand(scriptPath, ['qux']);
+
+        expect(normalized.command).toBe('where');
+        expect(normalized.args).toEqual(['foo', 'bar', scriptPath, 'qux']);
+      }
+    );
+
     test('resolves relative shebang commands from a file URL cwd', () => {
       const cwd = pathToFileURL(fixturesPath);
       const normalized = normalizeSpawnCommand('./shebang_script_noext', [], {
