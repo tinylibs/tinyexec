@@ -46,6 +46,7 @@ export function normalizeSpawnCommand(
   // Detect & add support for shebangs
   let file = resolveCommand(command, options);
   let shebang: string | null = null;
+  let shebangArgs: string[] = [];
 
   if (file !== null) {
     // Read the first 150 bytes from the file
@@ -67,19 +68,26 @@ export function normalizeSpawnCommand(
     const match = buffer.toString().match(shebangRegExp);
 
     if (match !== null) {
-      const line = match[1].trim();
-      const separatorIndex = line.indexOf(' ');
-      const path = separatorIndex !== -1 ? line.slice(0, separatorIndex) : line;
-      const argument =
-        separatorIndex !== -1 ? line.slice(separatorIndex + 1) : '';
+      // Like macOS, everything after the interpreter is split on whitespace
+      // and passed as separate arguments ahead of the script path
+      const [path, ...rest] = match[1].trim().split(/\s+/);
       const binary = basename(path);
 
-      shebang = binary === 'env' ? argument || null : binary;
+      if (binary === 'env') {
+        // `env -S cmd args` is equivalent to `env cmd args` once split
+        if (rest[0] === '-S') {
+          rest.shift();
+        }
+        shebang = rest.shift() ?? null;
+      } else {
+        shebang = binary;
+      }
+      shebangArgs = rest;
     }
   }
 
   if (shebang !== null && file !== null) {
-    args = [file, ...args];
+    args = [...shebangArgs, file, ...args];
     command = shebang;
 
     file = resolveCommand(command, options);

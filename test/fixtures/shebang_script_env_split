@@ -1,0 +1,2 @@
+#!/usr/bin/env -S where foo bar
+not a real script, just used to verify shebang parsing
